@@ -1,0 +1,14 @@
+{
+  "name": "gtm-cowork-skills",
+  "owner": {
+    "name": "Extruct"
+  },
+  "plugins": [
+    {
+      "name": "gtm-cowork-skills",
+      "description": "CRM skills for sales operations: meeting prep, follow-ups, MEDDPICC scoring, deal intelligence, pipeline review, and account planning — powered by your CRM, email, and meeting data.",
+      "source": "./",
+      "version": "1.0.0"
+    }
+  ]
+}

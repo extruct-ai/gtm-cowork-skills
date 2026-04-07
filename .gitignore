@@ -1,0 +1,25 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Lock files
+.~lock.*#
+*~
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Data files
+data/
+
+# Claude Code runtime
+.agents/
+.claude/skills
