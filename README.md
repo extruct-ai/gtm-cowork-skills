@@ -47,20 +47,23 @@ These skills pull live data from your sales stack via MCP integrations. Connect 
 | **Google Calendar** | Today's meetings, scheduling | meeting-prep, meeting-followup, meddpicc-post-call |
 | **Granola** | Meeting transcripts and notes | meeting-prep, meeting-followup, meddpicc-post-call, deal-intelligence |
 | **Anysite** | LinkedIn profiles, company pages | company-people-list, user-context |
+| **Extruct** | Company search, enrichment, signal monitoring (AI Tables) | meeting-prep, deal-intelligence, company-people-list, user-context |
 
-### 3. Get your Extruct API token
+### 3. Connect the Extruct MCP
 
-Sign up at [extruct.ai](https://www.extruct.ai) (free plan with 25 monthly credits) and grab your API token from the dashboard.
+Sign up at [extruct.ai](https://www.extruct.ai) (free plan with 25 monthly credits), then connect the Extruct MCP server. You'll be prompted to sign in with your Extruct account the first time you use a tool.
 
-The token is needed for skills that call the Extruct API: meeting-prep (new company enrichment), deal-intelligence (signal monitoring), company-people-list, and user-context. Skills that don't call the API (meeting-followup, meddpicc-post-call, key-account-plan, deal-reengagement, pipeline-review) work without it.
+**Claude Cowork:** go to **Customize → Add custom connector** and set:
+- **Name:** `Extruct`
+- **Server URL:** `https://api.extruct.ai/mcp`
 
-Set the token in your terminal:
+**Claude Code:** run
 
 ```
-export EXTRUCT_API_TOKEN=<your-token>
+claude mcp add --transport http extruct https://api.extruct.ai/mcp
 ```
 
-If you skip this step, skills will ask for the token in chat when they need it.
+Skills that don't touch Extruct (meeting-followup, meddpicc-post-call, key-account-plan, deal-reengagement, pipeline-review) work without it.
 
 ### 4. Run your first workflow
 

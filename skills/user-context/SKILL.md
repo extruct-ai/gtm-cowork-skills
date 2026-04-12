@@ -42,7 +42,7 @@ If no local context exists, use web search to research the company.
 ### Step 2: Gather personal data
 
 #### From LinkedIn (if URL provided)
-Use the Extruct Reverse Lookup table or AnySite MCP to pull LinkedIn profile data.
+Use the Extruct Reverse Lookup table (via `get_table_data` on the Extruct MCP, using the `EXTRUCT_REVERSE_LOOKUP_TABLE_ID` from `.env`) or AnySite MCP to pull LinkedIn profile data.
 
 #### From Attio (MCP)
 Use `search-records` with `object = "people"` and the user's name or email to find their record. Extract:
@@ -100,7 +100,7 @@ This file is referenced by:
 
 | Variable | Source | Purpose |
 |----------|--------|---------|
-| `EXTRUCT_API_TOKEN` | `.env` | Extruct API access |
+| Extruct | MCP (`https://api.extruct.ai/mcp`) | Company and people enrichment |
 | Attio | MCP (Attio connector) | CRM — people records |
 | Gmail | MCP (`claude.ai Gmail`) | Tone sampling |
 

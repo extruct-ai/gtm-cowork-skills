@@ -36,7 +36,7 @@ list into an actionable map.
 |--------|-----------------|------|
 | **Attio** | CRM contacts, deal records, interaction history, connection strength | MCP connector |
 | **Anysite** | LinkedIn profiles, current titles, who actually works there now | MCP connector |
-| **Extruct** | Enriched company data from Company CRM table | REST API |
+| **Extruct** | Enriched company data from Company CRM table | MCP connector |
 | **Gmail** | Email threads — who's been in conversations, what's been discussed | MCP connector |
 | **Granola** | Meeting notes — what was said, action items, who attended | MCP connector |
 
@@ -148,11 +148,12 @@ Platform, Marketing/Comms, Fundraising, Legal, Finance roles. Filter out: Portfo
 company founders, LPs, advisors who work elsewhere.
 
 #### 2c. Extruct — Check enrichment tables
-If the Extruct API is reachable, check the Company CRM table and Reverse Lookup table
-for people associated with the company (see Extruct API Reference below for details).
+If the Extruct MCP is connected, check the Company CRM table and Reverse Lookup table
+for people associated with the company. Use `get_table_data` with the cached table IDs
+from `.env` (`EXTRUCT_COMPANY_CRM_TABLE_ID`, `EXTRUCT_REVERSE_LOOKUP_TABLE_ID`).
 
-Note: The Extruct API may not be reachable from all environments (sandbox restrictions).
-If it fails, skip gracefully and note it in the output summary.
+Note: The Extruct MCP may not be configured in every environment. If the tools aren't
+available or return no results, skip gracefully and note it in the output summary.
 
 ### Step 3: Classify Each Person
 
@@ -355,7 +356,7 @@ Don't just drop a CSV link. Present the findings as a brief intelligence summary
 | Anysite | MCP connector | LinkedIn search and profiles |
 | Gmail | MCP connector | Email thread history |
 | Granola | MCP connector | Meeting notes and transcripts |
-| `EXTRUCT_API_KEY` | `.env` | Extruct API for enrichment |
+| Extruct | MCP (`https://api.extruct.ai/mcp`) | Company/people enrichment tables |
 
 ## Key Attio Fields
 
@@ -375,6 +376,5 @@ Always call `discover` before `execute` if unsure of endpoint params.
 
 ## Reference
 
-- Extruct Company CRM table: read `EXTRUCT_COMPANY_CRM_TABLE_ID` from `.env`
-- Extruct Reverse Lookup table: read `EXTRUCT_REVERSE_LOOKUP_TABLE_ID` from `.env`
-- Extruct API skill: `extruct-api` (bundled CLI at `<skill_dir>/scripts/extruct-api`)
+- Extruct Company CRM table: read `EXTRUCT_COMPANY_CRM_TABLE_ID` from `.env`, fetch via `get_table_data`
+- Extruct Reverse Lookup table: read `EXTRUCT_REVERSE_LOOKUP_TABLE_ID` from `.env`, fetch via `get_table_data`

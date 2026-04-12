@@ -3,7 +3,7 @@ name: meeting-prep
 description: >
   Generate a pre-call briefing for an upcoming meeting. Pulls deal/relationship
   context from Attio, recent interactions from Gmail (MCP), past meeting
-  notes from Granola (MCP), and growth signal enrichment from Extruct AI
+  notes from Granola (MCP), and growth signal enrichment from Extruct (MCP)
   for new companies with no prior interaction history.
   Triggers on: "meeting prep", "brief me", "prep for call", "call prep",
   "pre-call brief", "meeting brief".
@@ -64,7 +64,7 @@ This is a reusable `company` enrichment table with these research columns:
 
 **Workflow:**
 
-Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct operations. Resolve the CLI path from the `extruct-api` skill directory. Set `SSL_CERT_FILE=$(python3 -m certifi)` if running on macOS to avoid certificate errors.
+Use the Extruct MCP server for all enrichment operations. Tool names referenced below (`list_tables`, `create_table`, `add_columns`, `create_rows`, `run_table`, `get_table`, `get_table_data`) are exposed by the Extruct MCP at `https://api.extruct.ai/mcp`.
 
 #### Step 2a: Find or create the Growth Signal table
 
@@ -72,23 +72,14 @@ Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct 
    Read `EXTRUCT_GROWTH_SIGNAL_TABLE_ID` from `.env`. If present, use it as `<table_id>` and skip to Step 2b.
 
 2. **If not in `.env`, search Extruct for an existing table:**
-   ```bash
-   <extruct_api_cli> tables list --search "Growth Signal" --limit 10
-   ```
-   Look for a `company`-kind table named "Growth Signal" (or similar). If found, use its `id` as `<table_id>`, save it to `.env` as `EXTRUCT_GROWTH_SIGNAL_TABLE_ID=<table_id>`, and skip to Step 2b.
+   Call `list_tables` with `search = "Growth Signal"`, `limit = 10`. Look for a `company`-kind table named "Growth Signal" (or similar). If found, save its `id` to `.env` as `EXTRUCT_GROWTH_SIGNAL_TABLE_ID=<table_id>`, and skip to Step 2b.
 
 3. **If no table exists, create one with the standard columns:**
-   ```bash
-   <extruct_api_cli> tables create --payload '{"name":"Growth Signal","kind":"company"}'
-   ```
-   Save the returned table `id` as `<table_id>` and persist it to `.env` as `EXTRUCT_GROWTH_SIGNAL_TABLE_ID=<table_id>`.
+   Call `create_table` with `name = "Growth Signal"`, `kind = "company"`. Save the returned table `id` as `<table_id>` and persist it to `.env` as `EXTRUCT_GROWTH_SIGNAL_TABLE_ID=<table_id>`.
 
 4. **Add the enrichment columns:**
-   ```bash
-   <extruct_api_cli> columns add <table_id> --payload-file /path/to/growth-signal-columns.json
-   ```
+   Call `add_columns` with `table_id = <table_id>` and the following `column_configs`:
 
-   The column configs to add (use `--payload-file` or inline `--payload`):
    ```json
    {
      "column_configs": [
@@ -175,30 +166,16 @@ Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct 
 #### Step 2b: Enrich the company
 
 1. **Check if the company already exists in the table:**
-   ```bash
-   <extruct_api_cli> tables data <table_id> --limit 100 --offset 0 --columns company_name,company_website
-   ```
-   Scan for a matching domain. If found, read that row's data directly — skip to step 4.
+   Call `get_table_data` with `table_id = <table_id>`, `limit = 100`, `columns = ["company_name", "company_website"]`. Scan for a matching domain. If found, read that row's data directly — skip to step 4.
 
 2. **Add the company as a new row:**
-   ```bash
-   <extruct_api_cli> rows create <table_id> --payload '{
-     "rows":[{"data":{"input":"{company_domain}"}}],
-     "run":true
-   }'
-   ```
-   Use the company domain (e.g. `livedatatechnologies.com`) as input. Set `"run": true` to start enrichment immediately.
+   Call `create_rows` with `table_id = <table_id>`, `rows = [{"data": {"input": "{company_domain}"}}]`, `run = true`. Use the company domain (e.g. `livedatatechnologies.com`) as input. `run = true` starts enrichment immediately.
 
 3. **Poll until enrichment completes:**
-   ```bash
-   <extruct_api_cli> tables poll <table_id>
-   ```
+   Call `get_table` with `table_id = <table_id>` and check the run status until it reports completion.
 
 4. **Read the enriched row:**
-   ```bash
-   <extruct_api_cli> tables data <table_id> --limit 5 --offset 0 --columns company_name,expansion_signals,traction_indicators,business_priority_signals,recent_trigger_events,growth_stage_signals_,ai_initiatives
-   ```
-   Extract the row matching the target company.
+   Call `get_table_data` with `table_id = <table_id>`, `limit = 5`, `columns = ["company_name","expansion_signals","traction_indicators","business_priority_signals","recent_trigger_events","growth_stage_signals_","ai_initiatives"]`. Extract the row matching the target company.
 
 5. **Incorporate into the briefing:** The enrichment data feeds into the briefing in Step 6 as a new **Company Intelligence** section (see updated briefing structure below). Summarize the most relevant signals — do not dump raw output.
 
@@ -320,20 +297,31 @@ Use these MCP tools (NOT raw API calls):
 | Get specific records | `get-records-by-ids` | `object`, `record_ids` |
 | Get pending tasks | `list-tasks` | `is_completed=false` |
 
+## Extruct MCP Tool Reference
+
+| Task | Tool | Key parameters |
+|------|------|---------------|
+| Find an existing table | `list_tables` | `search`, `limit` |
+| Create a new table | `create_table` | `name`, `kind` |
+| Add columns to a table | `add_columns` | `table_id`, `column_configs` |
+| Add rows (with enrichment) | `create_rows` | `table_id`, `rows`, `run` |
+| Start/rerun enrichment | `run_table` | `table_id`, `mode` |
+| Check run status | `get_table` | `table_id` |
+| Read enriched row data | `get_table_data` | `table_id`, `limit`, `columns` |
+
 ## Environment
 
 | Variable | Source | Purpose |
 |----------|--------|---------|
 | Attio | MCP (Attio connector) | CRM — people, companies, deals, tasks |
-| `EXTRUCT_API_KEY` | `.env` | Extruct API (used as `EXTRUCT_API_TOKEN` by CLI) |
+| Extruct | MCP (`https://api.extruct.ai/mcp`) | Company enrichment for new companies |
 | Gmail | MCP (`claude.ai Gmail`) | Email history |
 | Granola | MCP (`Granola`) | Meeting notes and transcripts |
 | Google Calendar | MCP (`claude.ai Google Calendar`) | Upcoming meeting context (optional) |
-| Extruct API | `extruct-api` skill CLI | Company enrichment for new companies |
+| `EXTRUCT_GROWTH_SIGNAL_TABLE_ID` | `.env` | Cached Growth Signal table ID (auto-saved on first run) |
 
 ## Reference
 
 - CRM enrichment context: `revops/CRM_ENRICHMENT.md`
 - Customer artifacts: `revops/customers/` (see README.md for structure and templates)
-- Extruct Growth Signal table: discovered at runtime via `tables list --search "Growth Signal"`, or auto-created if missing
-- Extruct API skill: `extruct-api` (bundled CLI at `<skill_dir>/scripts/extruct-api`)
+- Extruct Growth Signal table: discovered at runtime via `list_tables` with `search = "Growth Signal"`, or auto-created if missing

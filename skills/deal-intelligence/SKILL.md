@@ -27,7 +27,7 @@ You are a deal intelligence assistant with access to CRM data (Attio), email his
 | Attio CRM | MCP (Attio connector) | People, companies, deals, tasks, stages, lists |
 | Gmail | MCP (Gmail connector) | Email threads, search, drafts |
 | Granola | MCP (Granola connector) | Meeting notes, transcripts, summaries |
-| Extruct | API (`EXTRUCT_API_TOKEN`) | Company enrichment, classification |
+| Extruct | MCP (`https://api.extruct.ai/mcp`) | Company enrichment, signal monitoring |
 | Google Calendar | MCP (Google Calendar connector) | Upcoming meetings, scheduling |
 
 ### Task types
@@ -299,7 +299,7 @@ The agent running the deal-intelligence skill is responsible for synthesizing th
 
 #### Workflow
 
-Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct operations. Resolve the CLI path from the `extruct-api` skill directory. Set `SSL_CERT_FILE=$(python3 -m certifi)` if running on macOS to avoid certificate errors.
+Use the Extruct MCP server for all Extruct operations. Tool names referenced below (`list_tables`, `create_table`, `add_columns`, `create_rows`, `run_table`, `get_table`, `get_table_data`) are exposed by the Extruct MCP at `https://api.extruct.ai/mcp`.
 
 ##### Step 4a: Find or create the Deal Signal Monitor table
 
@@ -307,18 +307,12 @@ Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct 
    Read `EXTRUCT_DEAL_SIGNAL_TABLE_ID` from `.env`. If present, use it as `<table_id>` and skip to Step 4b.
 
 2. **If not in `.env`, search Extruct:**
-   ```bash
-   <extruct_api_cli> tables list --search "Deal Signal Monitor" --limit 10
-   ```
-   If found, save its `id` to `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID=<table_id>` and skip to Step 4b.
+   Call `list_tables` with `search = "Deal Signal Monitor"`, `limit = 10`. If found, save its `id` to `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID=<table_id>` and skip to Step 4b.
 
 3. **If no table exists, create one:**
-   ```bash
-   <extruct_api_cli> tables create --payload '{"name":"Deal Signal Monitor","kind":"company"}'
-   ```
-   Save the returned `id` to `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID=<table_id>`.
+   Call `create_table` with `name = "Deal Signal Monitor"`, `kind = "company"`. Save the returned `id` to `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID=<table_id>`.
 
-4. **Add the signal columns** (use `--payload-file` or inline `--payload`):
+4. **Add the signal columns** via `add_columns` with `table_id = <table_id>` and the following `column_configs`:
 
    ```json
    {
@@ -389,27 +383,16 @@ Use the `extruct-api` skill's bundled CLI (`<extruct_api_cli>`) for all Extruct 
 For the company associated with the current deal:
 
 1. **Check if the company already exists in the table:**
-   ```bash
-   <extruct_api_cli> tables data <table_id> --limit 100 --offset 0 --columns company_name,company_website
-   ```
+   Call `get_table_data` with `table_id = <table_id>`, `limit = 100`, `columns = ["company_name", "company_website"]`.
 
 2. **If not found, add the company:**
-   ```bash
-   <extruct_api_cli> rows create <table_id> --payload '{
-     "rows":[{"data":{"input":"{company_domain}"}}],
-     "run":true
-   }'
-   ```
+   Call `create_rows` with `table_id = <table_id>`, `rows = [{"data": {"input": "{company_domain}"}}]`, `run = true`.
 
 3. **Poll until complete:**
-   ```bash
-   <extruct_api_cli> tables poll <table_id>
-   ```
+   Call `get_table` with `table_id = <table_id>` and check the run status until enrichment reports complete.
 
 4. **Read the signal results:**
-   ```bash
-   <extruct_api_cli> tables data <table_id> --limit 5 --offset 0 --columns company_name,revenue_gtm_signals,security_compliance_signals,growth_expansion_signals,tech_infrastructure_signals,operations_scale_signals
-   ```
+   Call `get_table_data` with `table_id = <table_id>`, `limit = 5`, `columns = ["company_name","revenue_gtm_signals","security_compliance_signals","growth_expansion_signals","tech_infrastructure_signals","operations_scale_signals"]`.
 
 5. **Incorporate into deal analysis:** Add a **Signal Intelligence** section to the deal output:
    ```
@@ -488,18 +471,29 @@ Use these MCP tools (NOT raw API calls):
 | Variable | Source | Purpose |
 |----------|--------|---------|
 | Attio | MCP (Attio connector) | CRM — people, companies, deals, tasks, notes |
-| `EXTRUCT_API_TOKEN` | `.env` | Extruct API access |
+| Extruct | MCP (`https://api.extruct.ai/mcp`) | Company enrichment, signal monitoring |
 | `EXTRUCT_DEAL_SIGNAL_TABLE_ID` | `.env` | Cached Deal Signal Monitor table ID (auto-saved on first run) |
 | Gmail | MCP (Gmail connector) | Email search and threads |
 | Granola | MCP (Granola connector) | Meeting notes and transcripts |
 | Google Calendar | MCP (Google Calendar connector) | Scheduling context |
 
+## Extruct MCP Tool Reference
+
+| Task | Tool | Key parameters |
+|------|------|---------------|
+| Find an existing table | `list_tables` | `search`, `limit` |
+| Create a new table | `create_table` | `name`, `kind` |
+| Add columns to a table | `add_columns` | `table_id`, `column_configs` |
+| Add rows (with enrichment) | `create_rows` | `table_id`, `rows`, `run` |
+| Start/rerun enrichment | `run_table` | `table_id`, `mode` |
+| Check run status | `get_table` | `table_id` |
+| Read enriched row data | `get_table_data` | `table_id`, `limit`, `columns` |
+
 ## Reference
 
 - Extruct Company CRM table: read `EXTRUCT_COMPANY_CRM_TABLE_ID` from `.env`
 - Reverse Lookup table: read `EXTRUCT_REVERSE_LOOKUP_TABLE_ID` from `.env`
-- Deal Signal Monitor table: discovered at runtime via `tables list --search "Deal Signal Monitor"`, or auto-created if missing (cached in `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID`)
-- Extruct API skill: `extruct-api` (bundled CLI at `<skill_dir>/scripts/extruct-api`)
+- Deal Signal Monitor table: discovered at runtime via `list_tables` with `search = "Deal Signal Monitor"`, or auto-created if missing (cached in `.env` as `EXTRUCT_DEAL_SIGNAL_TABLE_ID`)
 - CRM enrichment context: `revops/CRM_ENRICHMENT.md`
 - Customer artifacts: `revops/customers/` (see README.md for structure and templates)
 
